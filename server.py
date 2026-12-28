@@ -35,7 +35,7 @@ def receive_messages(client_socket):
                 print('Client has left the chat !')
                 stop_event.set()
                 break
-            print(f'Client : {message}')
+            print(f'\nClient : {message}')
 
         #for popup connection failures due to OSError :
         except OSError:
@@ -91,7 +91,7 @@ def main():
 
             # Referring to the method receiving messages and its arguments
             target=receive_messages,
-            # Having a tuple as (client_socket , client_username )
+            #  Passing client_socket as a single-element tuple
             args=(client_socket,)
         )
         receiver_thread.start()
