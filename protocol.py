@@ -1,8 +1,8 @@
 # For converting an integer to a fixed-size binary header
 import struct
 
-# Maximum allowed message size (1 MiB)
-MAX_MESSAGE_SIZE=1024*1024
+# Maximum allowed message size (4 KiB)
+MAX_MESSAGE_SIZE=4096
 
 def send_message(client_socket,message):
 

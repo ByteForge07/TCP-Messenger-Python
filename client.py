@@ -1,7 +1,9 @@
 #importing socket (for creating endpoint sockets)
 #importing threading (for independent execution threads)
+#import two functions from protocol for sending and receiving messages
 import socket
 import threading
+from protocol import send_message, receive_message
 
 #importing host & port value
 HOST='127.0.0.1'
@@ -33,20 +35,21 @@ def receive_messages(client_socket):
 
     while not stop_event.is_set():
         try :
-            data = client_socket.recv(1024)
-            if not data :
-                print('Server disconnected !')
-                stop_event.set()
-                break
-            message=data.decode('utf-8')
+            message=receive_message(client_socket)
+
             if message.strip()== '/quit' :
                 print('Server closed the chat !')
                 stop_event.set()
                 break
             print(f'\nServer : {message}')
+            print('Client :' , end='' , flush=True)
 
         #for popup connection failures due to OSError :
         except OSError:
+            stop_event.set()
+            break
+        except ValueError as e :
+            print(f'Invalid message : {e}')
             stop_event.set()
             break
 
@@ -75,6 +78,7 @@ def main():
         #using TCP connection
         socket.SOCK_STREAM
     )
+    receiver_thread = None
     try :
         # connecting to the server
         client_socket.connect((HOST, PORT))
@@ -96,9 +100,7 @@ def main():
                 break
 
             try:
-                client_socket.sendall(
-                    message.encode('utf-8')
-                )
+                send_message(client_socket, message)
 
                 if message.strip() == '/quit':
                     stop_event.set()
@@ -108,6 +110,10 @@ def main():
                 print('Connection Lost !!')
                 stop_event.set()
                 break
+            except ValueError as e :
+                print(e)
+                continue
+
 
     except ConnectionRefusedError :
         print('Cannot connect: Server is not running !')
@@ -124,6 +130,9 @@ def main():
             client_socket.shutdown(socket.SHUT_RDWR)
         except OSError:
             pass
+
+        if receiver_thread is not None and receiver_thread.ident is not None :
+            receiver_thread.join()
 
         client_socket.close()
         print('Client closed !')

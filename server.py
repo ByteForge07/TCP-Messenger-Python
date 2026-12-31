@@ -1,7 +1,9 @@
 #importing socket (for creating endpoint sockets)
 #importing threading (for independent execution threads)
+#import two functions from protocol for sending and receiving messages
 import socket
 import threading
+from protocol import send_message, receive_message
 
 #importing host & port value
 HOST='127.0.0.1'
@@ -16,29 +18,31 @@ stop_event=threading.Event()
 
 def receive_messages(client_socket):
     """
-    Creating the function for receiving messages continuously
+    Continuously receives messages from the connected client.
 
-    Getting the data from client, decoding it using UTF-8, and check even client
-    sent any messages or not or left the chat
+    Uses the protocol module to reconstruct incoming messages.
+    Checks for client disconnection and the /quit command.
 
-    Handling OSError for connection interruptions
+    Handles socket-related errors and invalid messages.
+    Coordinates shutdown through stop_event.
     """
     while not stop_event.is_set():
         try :
-            data = client_socket.recv(1024)
-            if not data :
-                print('Client disconnected !')
-                stop_event.set()
-                break
-            message=data.decode('utf-8')
+            message=receive_message(client_socket)
+
             if message.strip()== '/quit' :
                 print('Client has left the chat !')
                 stop_event.set()
                 break
             print(f'\nClient : {message}')
+            print('Server :', end='', flush=True)
 
-        #for popup connection failures due to OSError :
+        # Handle socket-related connection failures
         except OSError:
+            stop_event.set()
+            break
+        except ValueError as e:
+            print(f"Invalid message: {e}")
             stop_event.set()
             break
 
@@ -72,14 +76,15 @@ def main():
 
     #combining host and port
     server_socket.bind((HOST,PORT))
-    #creating the request queue with the maximum=5
+    # Set the backlog for pending client connections
     server_socket.listen(5)
 
     #putting server on listen
     print(f'server is listening on {HOST} : {PORT}')
 
-    #getting client 'None' value due to having no connection with the connection
+    # Initialize resources before establishing a client connection
     client_socket=None
+    receiver_thread=None
 
     try :
         client_socket, client_address = server_socket.accept()
@@ -102,9 +107,7 @@ def main():
                 break
 
             try :
-                client_socket.sendall(
-                    message.encode('utf-8')
-                )
+                send_message(client_socket, message)
 
                 if message.strip() == '/quit' :
                     stop_event.set()
@@ -114,6 +117,11 @@ def main():
                 print('Connection Lost !!')
                 stop_event.set()
                 break
+
+            except ValueError as e:
+                print(e)
+                continue
+
 
     # for ctrl + c :
     except KeyboardInterrupt:
@@ -127,6 +135,9 @@ def main():
                 client_socket.shutdown(socket.SHUT_RDWR)
             except OSError :
                 pass
+
+            if receiver_thread is not None and receiver_thread.ident is not None :
+                receiver_thread.join()
 
             client_socket.close()
         server_socket.close()
